@@ -1,140 +1,111 @@
-# import requests
-# import json
+# =========================
+# IMPORTAÇÃO DAS BIBLIOTECAS
+# =========================
+
+import streamlit as st      # Cria a interface web (inputs, botões, mensagens)
+import requests             # Faz requisições HTTP (GET, POST, etc.)
+import json                 # Converte dicionários Python para JSON
+import urllib3              # Controla avisos de conexão (SSL)
+import pandas as pd
 
 
-
-# link = "https://meuprojetocris-default-rtdb.firebaseio.com/"
-
-
-# # Criar uma venda (POST)
-# dados = {'cliente':'afonso', 'preco': 150, 'produto': 'xbox' }
-# requisicao = requests.post(f'{link}/Vendas/.json', data=json.dumps(dados))
-# print(requisicao)
-# print(requisicao.text)
+# =========================
+# CONFIGURAÇÕES INICIAIS
+# =========================
 
 
-# import requests
-# import json
-# import urllib3
-
-# # Desativa avisos de SSL
-# urllib3.disable_warnings()
-
-# link = "https://meuprojetocris-default-rtdb.firebaseio.com"
-
-# # Criar uma venda (POST)
-# dados = {
-#     'cliente': 'jogador',
-#     'preco': 150,
-#     'produto': 'xbox'
-# }
-
-# requisicao = requests.post(
-#     f'{link}/Vendas.json',
-#     data=json.dumps(dados),
-#     verify=False,   # <<< ESSENCIAL para sua rede
-#     timeout=10
+# st.set_page_config(
+#     page_title="Teste",
+#     page_icon="🧪",
+#     layout="wide"
 # )
 
-# print(requisicao.status_code)
-# print(requisicao.text)
+
+# Divide a tela em 2 colunas
+# col_esq, col_dir = st.columns(2)
 
 
-
-
-
-
-# # Criar um novo produto (POST)
-# dados = {
-#     'nome': 'computador',
-#     'preco': 150,
-#     'quantidade': 80
-# }
-
-# requisicao = requests.post(
-#     f'{link}/Produtos.json',
-#     data=json.dumps(dados),
-#     verify=False,   # <<< ESSENCIAL para sua rede
-#     timeout=10
-# )
-
-# print(requisicao.status_code)
-# print(requisicao.text)
-
-
-
-
-
-import streamlit as st
-import requests
-import json
-import urllib3
-
-# Desativa avisos SSL
+# Desativa avisos de SSL (usado quando a API não tem certificado confiável)
 urllib3.disable_warnings()
 
+# URL base do Firebase
 link = "https://meuprojetocris-default-rtdb.firebaseio.com"
 
 
-# ======================
-# FORMULÁRIO DE VENDAS
-# ======================
-st.subheader("🛒 Nova Venda")
+
+
+
+
+st.subheader('Nova Venda')
+
+# Lista fixa de motivos
+lista_motivos = [
+    "Venda Normal",
+    "Troca",
+    "Devolução",
+    "Cancelamento",
+    "Outro"
+]
+
 
 with st.form("form_venda"):
+
+
     cliente = st.text_input("Cliente")
+
     produto = st.text_input("Produto")
-    preco = st.number_input("Preço", min_value=0.0, step=1.0)
+    
 
-    enviar_venda = st.form_submit_button("Cadastrar Venda")
+    # Campo de lista (dropdown)
+    motivo = st.selectbox(
+        "Motivo da Venda",
+        lista_motivos
+    )
 
-    if enviar_venda:
+
+    enviar = st.form_submit_button("Cadastrar Venda")
+    
+
+
+if enviar:
+
+    # 1️⃣ Validação
+    if cliente == "" or produto == "":
+        st.warning("⚠️ Preencher todos os campos")
+
+    else:
+        # 2️⃣ Monta os dados da venda
         dados_venda = {
             "cliente": cliente,
             "produto": produto,
-            "preco": preco
+            "motivo": motivo  # 👈 novo campo
         }
 
-        requisicao = requests.post(
-            f"{link}/Vendas.json",
+        # 3️⃣ Envia para o banco
+        resposta = requests.post(
+            url=f"{link}/Vendas.json",
             data=json.dumps(dados_venda),
             verify=False,
             timeout=10
         )
 
-        if requisicao.status_code == 200:
-            st.success("✅ Venda cadastrada com sucesso!")
+        # 4️⃣ Verifica se salvou
+        if resposta.status_code == 200:
+            st.success("✅ Venda Efetuada")
         else:
-            st.error("❌ Erro ao cadastrar venda")
+            st.error("❌ Erro ao salvar no banco")
 
+        
+ 
 
-# ======================
-# FORMULÁRIO DE PRODUTOS
-# ======================
-st.subheader("📦 Novo Produto")
+st.subheader("Tabela")
 
-with st.form("form_produto"):
-    nome = st.text_input("Nome do Produto")
-    preco_produto = st.number_input("Preço do Produto", min_value=0.0, step=1.0)
-    quantidade = st.number_input("Quantidade", min_value=0, step=1)
+# Lê os dados da tabela Vendas
+dados = requests.get(f"{link}/Vendas.json", verify=False).json()
 
-    enviar_produto = st.form_submit_button("Cadastrar Produto")
-
-    if enviar_produto:
-        dados_produto = {
-            "nome": nome,
-            "preco": preco_produto,
-            "quantidade": quantidade
-        }
-
-        requisicao = requests.post(
-            f"{link}/Produtos.json",
-            data=json.dumps(dados_produto),
-            verify=False,
-            timeout=10
-        )
-
-        if requisicao.status_code == 200:
-            st.success("✅ Produto cadastrado com sucesso!")
-        else:
-            st.error("❌ Erro ao cadastrar produto")
+# Se não tiver nada no banco
+if not dados:
+    st.info("Nenhuma venda cadastrada")
+else:
+    # Converte os dados em tabela
+    st.dataframe(pd.DataFrame.from_dict(dados, orient="index"))
